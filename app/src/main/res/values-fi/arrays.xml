@@ -3,6 +3,7 @@
 
     <!-- Weather sources -->
     <string-array name="weather_sources">
+        <item>Open-Meteo</item>
         <item>caiyunapp.com (Vain Kiinassa)</item>
         <item>AccuWeather</item>
         <item>OpenWeather</item>

@@ -207,16 +207,18 @@ public class DayWidgetIMP extends AbstractRemoteViewsPresenter {
 
         ResourceProvider provider = ResourcesProviderFactory.getNewInstance();
 
-        views.setImageViewUri(
-                R.id.widget_day_icon,
-                ResourceHelper.getWidgetNotificationIconUri(
-                        provider,
-                        weather.getCurrent().getWeatherCode(),
-                        dayTime,
-                        minimalIcon,
-                        color.getMinimalIconColor()
-                )
-        );
+        if (!viewStyle.equals("temp")) {
+            views.setImageViewUri(
+                    R.id.widget_day_icon,
+                    ResourceHelper.getWidgetNotificationIconUri(
+                            provider,
+                            weather.getCurrent().getWeatherCode(),
+                            dayTime,
+                            minimalIcon,
+                            color.getMinimalIconColor()
+                    )
+            );
+        }
         if (!viewStyle.equals("oreo") && !viewStyle.equals("oreo_google_sans")) {
             views.setTextViewText(
                     R.id.widget_day_title,

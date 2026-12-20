@@ -13,10 +13,17 @@ public class ResourceUtils {
     @AnyRes
     public static int getResId(Context context, String resName, String type) {
         try {
-            return context.getClassLoader()
+            int id = context.getClassLoader()
                     .loadClass(context.getPackageName() + ".R$" + type)
                     .getField(resName)
                     .getInt(null);
+            if (id != 0) {
+                return id;
+            }
+        } catch (Exception ignored) {
+        }
+        try {
+            return context.getResources().getIdentifier(resName, type, context.getPackageName());
         } catch (Exception e) {
             return 0;
         }

@@ -1,8 +1,11 @@
 package wangdaye.com.geometricweather.weather.services;
 
 import android.content.Context;
+import android.text.TextUtils;
+import android.util.Log;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,6 +29,8 @@ import wangdaye.com.geometricweather.weather.json.caiyun.CaiYunMainlyResult;
 
 public class CaiYunWeatherService extends WeatherService {
 
+    private static final String TAG = "CaiYunWeatherService";
+
     private final CaiYunApi mApi;
     private final CompositeDisposable mCompositeDisposable;
 
@@ -35,52 +40,94 @@ public class CaiYunWeatherService extends WeatherService {
         mCompositeDisposable = disposable;
     }
 
+    @Nullable
+    private String resolveChineseCityId(Context context, Location location) {
+        String id = location.getCityId();
+        if (!TextUtils.isEmpty(id) && id.matches("\\d{9}")) {
+            return id;
+        }
+        try {
+            DatabaseHelper db = DatabaseHelper.getInstance(context);
+            db.ensureChineseCityList(context);
+            if (location.hasGeocodeInformation()) {
+                ChineseCity city = db.readChineseCity(
+                        formatLocationString(convertChinese(location.getProvince())),
+                        formatLocationString(convertChinese(location.getCity())),
+                        formatLocationString(convertChinese(location.getDistrict()))
+                );
+                if (city != null && !TextUtils.isEmpty(city.getCityId())) {
+                    return city.getCityId();
+                }
+            }
+            if (location.getLatitude() != 0f || location.getLongitude() != 0f) {
+                ChineseCity city = db.readChineseCity(location.getLatitude(), location.getLongitude());
+                if (city != null && !TextUtils.isEmpty(city.getCityId())) {
+                    return city.getCityId();
+                }
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to resolve Chinese cityId", e);
+        }
+        return null;
+    }
+
     @Override
     public void requestWeather(Context context,
                                Location location, @NonNull RequestWeatherCallback callback) {
-        Observable<CaiYunMainlyResult> mainly = mApi.getMainlyWeather(
-                String.valueOf(location.getLatitude()),
-                String.valueOf(location.getLongitude()),
-                location.isCurrentPosition(),
-                "weathercn%3A" + location.getCityId(),
-                15,
-                "weather20151024",
-                "zUFJoAR2ZVrDy1vF3D07",
-                "V10.0.1.0.OAACNFH",
-                "10010002",
-                false,
-                false,
-                "gemini",
-                "",
-                "zh_cn"
-        );
-        Observable<CaiYunForecastResult> forecast = mApi.getForecastWeather(
-                String.valueOf(location.getLatitude()),
-                String.valueOf(location.getLongitude()),
-                "zh_cn",
-                false,
-                "weather20151024",
-                "weathercn%3A" + location.getCityId(),
-                "zUFJoAR2ZVrDy1vF3D07"
-        );
+        Observable.fromCallable(() -> {
+            String resolvedId = resolveChineseCityId(context, location);
+            return resolvedId != null ? resolvedId : "";
+        }).flatMap(cityId -> {
+            if (TextUtils.isEmpty(cityId)) {
+                return Observable.just(new WeatherResultWrapper(null));
+            }
+            String locationKey = "weathercn:" + cityId;
+            Observable<CaiYunMainlyResult> mainly = mApi.getMainlyWeather(
+                    String.valueOf(location.getLatitude()),
+                    String.valueOf(location.getLongitude()),
+                    location.isCurrentPosition(),
+                    locationKey,
+                    15,
+                    "weather20151024",
+                    "zUFJoAR2ZVrDy1vF3D07",
+                    "V10.0.1.0.OAACNFH",
+                    "10010002",
+                    false,
+                    false,
+                    "gemini",
+                    "",
+                    "zh_cn"
+            );
+            Observable<CaiYunForecastResult> forecast = mApi.getForecastWeather(
+                    String.valueOf(location.getLatitude()),
+                    String.valueOf(location.getLongitude()),
+                    "zh_cn",
+                    false,
+                    "weather20151024",
+                    locationKey,
+                    "zUFJoAR2ZVrDy1vF3D07"
+            ).onErrorResumeNext(Observable.just(new CaiYunForecastResult()));
 
-        Observable.zip(mainly, forecast, (mainlyResult, forecastResult) ->
-                CaiyunResultConverter.convert(context, location, mainlyResult, forecastResult)
-        ).compose(SchedulerTransformer.create())
+            return Observable.zip(mainly, forecast, (mainlyResult, forecastResult) ->
+                    CaiyunResultConverter.convert(context, location, mainlyResult, forecastResult)
+            );
+        }).compose(SchedulerTransformer.create())
                 .subscribe(new ObserverContainer<>(mCompositeDisposable, new BaseObserver<WeatherResultWrapper>() {
                     @Override
                     public void onSucceed(WeatherResultWrapper wrapper) {
-                        if (wrapper.result != null) {
+                        if (wrapper != null && wrapper.result != null) {
                             callback.requestWeatherSuccess(
                                     Location.copy(location, wrapper.result)
                             );
                         } else {
+                            Log.e(TAG, "CaiYun weather result is null for location=" + location.getCityId());
                             callback.requestWeatherFailed(location);
                         }
                     }
 
                     @Override
                     public void onFailed() {
+                        Log.e(TAG, "CaiYun weather request failed for location=" + location.getCityId());
                         callback.requestWeatherFailed(location);
                     }
                 }));
@@ -89,14 +136,26 @@ public class CaiYunWeatherService extends WeatherService {
     @NonNull
     @Override
     public List<Location> requestLocation(Context context, String query) {
-        if (!LanguageUtils.isChinese(query)) {
+        if (TextUtils.isEmpty(query)) {
+            return new ArrayList<>();
+        }
+        String trimmed = convertChinese(query.trim());
+        if (!LanguageUtils.isChinese(trimmed)) {
             return new ArrayList<>();
         }
 
-        DatabaseHelper.getInstance(context).ensureChineseCityList(context);
+        DatabaseHelper db = DatabaseHelper.getInstance(context);
+        db.ensureChineseCityList(context);
+
+        List<ChineseCity> cityList = db.readChineseCityList(trimmed);
+        if (cityList.isEmpty()) {
+            String formatted = formatLocationString(trimmed);
+            if (!TextUtils.isEmpty(formatted) && !formatted.equals(trimmed)) {
+                cityList = db.readChineseCityList(formatted);
+            }
+        }
 
         List<Location> locationList = new ArrayList<>();
-        List<ChineseCity> cityList = DatabaseHelper.getInstance(context).readChineseCityList(query);
         for (ChineseCity c : cityList) {
             locationList.add(c.toLocation());
         }

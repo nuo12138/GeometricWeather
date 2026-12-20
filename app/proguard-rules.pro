@@ -18,6 +18,7 @@
 
 -keep class wangdaye.com.geometricweather.common.basic.models.** { *; }
 -keep class wangdaye.com.geometricweather.weather.json.** { *; }
+-keep interface wangdaye.com.geometricweather.weather.apis.** { *; }
 -keep class wangdaye.com.geometricweather.db.entities.** { *; }
 -keep class wangdaye.com.geometricweather.location.services.ip.** { *; }
 

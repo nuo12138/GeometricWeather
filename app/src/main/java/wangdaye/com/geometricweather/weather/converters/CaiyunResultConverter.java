@@ -46,12 +46,37 @@ public class CaiyunResultConverter {
                                                               CaiYunMainlyResult mainlyResult,
                                                               CaiYunForecastResult forecastResult) {
         try {
+            Date pubTime = mainlyResult.current.pubTime != null
+                    ? mainlyResult.current.pubTime
+                    : new Date(System.currentTimeMillis());
+            Date todaySunrise = (mainlyResult.forecastDaily != null
+                    && mainlyResult.forecastDaily.sunRiseSet != null
+                    && mainlyResult.forecastDaily.sunRiseSet.value != null
+                    && !mainlyResult.forecastDaily.sunRiseSet.value.isEmpty())
+                    ? mainlyResult.forecastDaily.sunRiseSet.value.get(0).from
+                    : pubTime;
+            Date todaySunset = (mainlyResult.forecastDaily != null
+                    && mainlyResult.forecastDaily.sunRiseSet != null
+                    && mainlyResult.forecastDaily.sunRiseSet.value != null
+                    && !mainlyResult.forecastDaily.sunRiseSet.value.isEmpty())
+                    ? mainlyResult.forecastDaily.sunRiseSet.value.get(0).to
+                    : pubTime;
+            float currentWindDir = parseFloatSafe(
+                    mainlyResult.current.wind != null && mainlyResult.current.wind.direction != null
+                            ? mainlyResult.current.wind.direction.value : null, -1f);
+            float currentWindSpeed = parseFloatSafe(
+                    mainlyResult.current.wind != null && mainlyResult.current.wind.speed != null
+                            ? mainlyResult.current.wind.speed.value : null, 0f);
+            String minutelyDesc = (forecastResult != null && forecastResult.precipitation != null)
+                    ? forecastResult.precipitation.description
+                    : null;
+
             Weather weather = new Weather(
                     new Base(
                             location.getCityId(),
                             System.currentTimeMillis(),
-                            mainlyResult.current.pubTime,
-                            mainlyResult.current.pubTime.getTime(),
+                            pubTime,
+                            pubTime.getTime(),
                             new Date(System.currentTimeMillis()),
                             System.currentTimeMillis()
                     ),
@@ -59,8 +84,8 @@ public class CaiyunResultConverter {
                             getWeatherText(mainlyResult.current.weather),
                             getWeatherCode(mainlyResult.current.weather),
                             new Temperature(
-                                    Integer.parseInt(mainlyResult.current.temperature.value),
-                                    Integer.parseInt(mainlyResult.current.feelsLike.value),
+                                    parseIntSafe(mainlyResult.current.temperature != null ? mainlyResult.current.temperature.value : null, 0),
+                                    parseIntNullable(mainlyResult.current.feelsLike != null ? mainlyResult.current.feelsLike.value : null),
                                     null,
                                     null,
                                     null,
@@ -82,50 +107,44 @@ public class CaiyunResultConverter {
                                     null
                             ),
                             new Wind(
-                                    getWindDirection(Float.parseFloat(mainlyResult.current.wind.direction.value)),
+                                    getWindDirection(currentWindDir),
                                     new WindDegree(
-                                            Float.parseFloat(mainlyResult.current.wind.direction.value),
-                                            false
+                                            currentWindDir,
+                                            currentWindDir < 0
                                     ),
-                                    Float.parseFloat(mainlyResult.current.wind.speed.value),
+                                    currentWindSpeed,
                                     CommonConverter.getWindLevel(
                                             context,
-                                            Float.parseFloat(mainlyResult.current.wind.speed.value)
+                                            currentWindSpeed
                                     )
                             ),
                             new UV(
-                                    Integer.parseInt(mainlyResult.current.uvIndex),
+                                    parseIntNullable(mainlyResult.current.uvIndex),
                                     getUVDescription(mainlyResult.current.uvIndex),
                                     null
                             ),
                             getAirQuality(context, mainlyResult),
-                            !TextUtils.isEmpty(mainlyResult.current.humidity.value)
-                                    ? Float.parseFloat(mainlyResult.current.humidity.value)
-                                    : null,
-                            !TextUtils.isEmpty(mainlyResult.current.pressure.value)
-                                    ? Float.parseFloat(mainlyResult.current.pressure.value)
-                                    : null,
-                            !TextUtils.isEmpty(mainlyResult.current.visibility.value)
-                                    ? Float.parseFloat(mainlyResult.current.visibility.value)
-                                    : null,
+                            parseFloatNullable(mainlyResult.current.humidity != null ? mainlyResult.current.humidity.value : null),
+                            parseFloatNullable(mainlyResult.current.pressure != null ? mainlyResult.current.pressure.value : null),
+                            parseFloatNullable(mainlyResult.current.visibility != null ? mainlyResult.current.visibility.value : null),
                             null,
                             null,
                             null,
                             null,
-                            forecastResult.precipitation.description
+                            minutelyDesc
                     ),
                     getYesterday(mainlyResult),
-                    getDailyList(context, mainlyResult.current.pubTime, mainlyResult.forecastDaily),
+                    getDailyList(context, pubTime, mainlyResult.forecastDaily),
                     getHourlyList(
                             context,
-                            mainlyResult.current.pubTime,
-                            mainlyResult.forecastDaily.sunRiseSet.value.get(0).from,
-                            mainlyResult.forecastDaily.sunRiseSet.value.get(0).to,
+                            pubTime,
+                            todaySunrise,
+                            todaySunset,
                             mainlyResult.forecastHourly
                     ),
                     getMinutelyList(
-                            mainlyResult.forecastDaily.sunRiseSet.value.get(0).from,
-                            mainlyResult.forecastDaily.sunRiseSet.value.get(0).to,
+                            todaySunrise,
+                            todaySunset,
                             getWeatherText(mainlyResult.current.weather),
                             getWeatherCode(mainlyResult.current.weather),
                             forecastResult
@@ -203,11 +222,16 @@ public class CaiyunResultConverter {
     @Nullable
     private static History getYesterday(CaiYunMainlyResult result) {
         try {
+            if (result == null || result.yesterday == null) return null;
+            Integer maxT = parseIntNullable(result.yesterday.tempMax);
+            Integer minT = parseIntNullable(result.yesterday.tempMin);
+            if (maxT == null || minT == null) return null;
+            long ts = (result.updateTime > 0 ? result.updateTime : System.currentTimeMillis()) - 24L * 60 * 60 * 1000;
             return new History(
-                    new Date(result.updateTime - 24 * 60 * 60 * 1000),
-                    result.updateTime - 24 * 60 * 60 * 1000,
-                    Integer.parseInt(result.yesterday.tempMax),
-                    Integer.parseInt(result.yesterday.tempMin)
+                    new Date(ts),
+                    ts,
+                    maxT,
+                    minT
             );
         } catch (Exception ignore) {
             return null;
@@ -216,8 +240,17 @@ public class CaiyunResultConverter {
 
     private static List<Daily> getDailyList(Context context,
                                             Date publishDate, CaiYunMainlyResult.ForecastDailyBean forecast) {
-        List<Daily> dailyList = new ArrayList<>(forecast.weather.value.size());
-        for (int i = 0; i < forecast.weather.value.size(); i ++) {
+        if (forecast == null || forecast.weather == null || forecast.weather.value == null) {
+            return new ArrayList<>();
+        }
+        int size = forecast.weather.value.size();
+        if (forecast.temperature != null && forecast.temperature.value != null) {
+            size = Math.min(size, forecast.temperature.value.size());
+        } else {
+            return new ArrayList<>();
+        }
+        List<Daily> dailyList = new ArrayList<>(size);
+        for (int i = 0; i < size; i ++) {
             Calendar calendar = Calendar.getInstance();
             calendar.setTime(publishDate);
             calendar.add(Calendar.DATE, i);
@@ -225,6 +258,29 @@ public class CaiyunResultConverter {
             calendar.set(Calendar.MINUTE, 0);
             calendar.set(Calendar.SECOND, 0);
             calendar.set(Calendar.MILLISECOND, 0);
+
+            float dayWindDir = (forecast.wind != null && forecast.wind.direction != null
+                    && forecast.wind.direction.value != null && i < forecast.wind.direction.value.size())
+                    ? parseFloatSafe(forecast.wind.direction.value.get(i).from, -1f) : -1f;
+            float dayWindSpeed = (forecast.wind != null && forecast.wind.speed != null
+                    && forecast.wind.speed.value != null && i < forecast.wind.speed.value.size())
+                    ? parseFloatSafe(forecast.wind.speed.value.get(i).from, 0f) : 0f;
+            float nightWindDir = (forecast.wind != null && forecast.wind.direction != null
+                    && forecast.wind.direction.value != null && i < forecast.wind.direction.value.size())
+                    ? parseFloatSafe(forecast.wind.direction.value.get(i).to, -1f) : -1f;
+            float nightWindSpeed = (forecast.wind != null && forecast.wind.speed != null
+                    && forecast.wind.speed.value != null && i < forecast.wind.speed.value.size())
+                    ? parseFloatSafe(forecast.wind.speed.value.get(i).to, 0f) : 0f;
+
+            Date sunrise = (forecast.sunRiseSet != null && forecast.sunRiseSet.value != null
+                    && i < forecast.sunRiseSet.value.size())
+                    ? forecast.sunRiseSet.value.get(i).from : null;
+            Date sunset = (forecast.sunRiseSet != null && forecast.sunRiseSet.value != null
+                    && i < forecast.sunRiseSet.value.size())
+                    ? forecast.sunRiseSet.value.get(i).to : null;
+            float hoursOfSun = (sunrise != null && sunset != null)
+                    ? (float) ((sunset.getTime() - sunrise.getTime()) / 3600000.0)
+                    : 0f;
 
             dailyList.add(
                     new Daily(
@@ -235,7 +291,7 @@ public class CaiyunResultConverter {
                                     getWeatherText(forecast.weather.value.get(i).from),
                                     getWeatherCode(forecast.weather.value.get(i).from),
                                     new Temperature(
-                                            Integer.parseInt(forecast.temperature.value.get(i).from),
+                                            parseIntSafe(forecast.temperature.value.get(i).from, 0),
                                             null,
                                             null,
                                             null,
@@ -265,15 +321,15 @@ public class CaiyunResultConverter {
                                             null
                                     ),
                                     new Wind(
-                                            getWindDirection(Float.parseFloat(forecast.wind.direction.value.get(i).from)),
+                                            getWindDirection(dayWindDir),
                                             new WindDegree(
-                                                    Float.parseFloat(forecast.wind.direction.value.get(i).from),
-                                                    false
+                                                    dayWindDir,
+                                                    dayWindDir < 0
                                             ),
-                                            Float.parseFloat(forecast.wind.speed.value.get(i).from),
+                                            dayWindSpeed,
                                             CommonConverter.getWindLevel(
                                                     context,
-                                                    Float.parseFloat(forecast.wind.speed.value.get(i).from)
+                                                    dayWindSpeed
                                             )
                                     ),
                                     null
@@ -283,7 +339,7 @@ public class CaiyunResultConverter {
                                     getWeatherText(forecast.weather.value.get(i).to),
                                     getWeatherCode(forecast.weather.value.get(i).to),
                                     new Temperature(
-                                            Integer.parseInt(forecast.temperature.value.get(i).to),
+                                            parseIntSafe(forecast.temperature.value.get(i).to, 0),
                                             null,
                                             null,
                                             null,
@@ -313,22 +369,22 @@ public class CaiyunResultConverter {
                                             null
                                     ),
                                     new Wind(
-                                            getWindDirection(Float.parseFloat(forecast.wind.direction.value.get(i).to)),
+                                            getWindDirection(nightWindDir),
                                             new WindDegree(
-                                                    Float.parseFloat(forecast.wind.direction.value.get(i).to),
-                                                    false
+                                                    nightWindDir,
+                                                    nightWindDir < 0
                                             ),
-                                            Float.parseFloat(forecast.wind.speed.value.get(i).to),
+                                            nightWindSpeed,
                                             CommonConverter.getWindLevel(
                                                     context,
-                                                    Float.parseFloat(forecast.wind.speed.value.get(i).to)
+                                                    nightWindSpeed
                                             )
                                     ),
                                     null
                             ),
                             new Astro(
-                                    forecast.sunRiseSet.value.get(i).from,
-                                    forecast.sunRiseSet.value.get(i).to
+                                    sunrise,
+                                    sunset
                             ),
                             new Astro(null, null),
                             new MoonPhase(null, null),
@@ -365,13 +421,7 @@ public class CaiyunResultConverter {
                                     null,
                                     null
                             ),
-                            (float) (
-                                    (forecast.sunRiseSet.value.get(i).to.getTime()
-                                            - forecast.sunRiseSet.value.get(i).from.getTime()) // millisecond.
-                                            / 1000 // second.
-                                            / 60 // minute.
-                                            / 60.0 // hour.
-                            )
+                            hoursOfSun
                     )
             );
         }
@@ -393,8 +443,13 @@ public class CaiyunResultConverter {
     private static List<Hourly> getHourlyList(Context context, Date publishDate,
                                               Date sunrise, Date sunset,
                                               CaiYunMainlyResult.ForecastHourlyBean forecast) {
-        List<Hourly> hourlyList = new ArrayList<>(forecast.weather.value.size());
-        for (int i = 0; i < forecast.weather.value.size(); i ++) {
+        if (forecast == null || forecast.weather == null || forecast.weather.value == null
+                || forecast.temperature == null || forecast.temperature.value == null) {
+            return new ArrayList<>();
+        }
+        int size = Math.min(forecast.weather.value.size(), forecast.temperature.value.size());
+        List<Hourly> hourlyList = new ArrayList<>(size);
+        for (int i = 0; i < size; i ++) {
             Calendar calendar = Calendar.getInstance();
             calendar.setTime(publishDate);
             calendar.add(Calendar.HOUR_OF_DAY, i);
@@ -403,11 +458,15 @@ public class CaiyunResultConverter {
             calendar.set(Calendar.MILLISECOND, 0);
 
             Date date = calendar.getTime();
+            float hWindDir = (forecast.wind != null && forecast.wind.value != null && i < forecast.wind.value.size())
+                    ? parseFloatSafe(forecast.wind.value.get(i).direction, -1f) : -1f;
+            float hWindSpeed = (forecast.wind != null && forecast.wind.value != null && i < forecast.wind.value.size())
+                    ? parseFloatSafe(forecast.wind.value.get(i).speed, 0f) : 0f;
             hourlyList.add(
                     new Hourly(
                             date,
                             date.getTime(),
-                            CommonConverter.isDaylight(sunrise, sunset, date),
+                            sunrise != null && sunset != null && CommonConverter.isDaylight(sunrise, sunset, date),
                             getWeatherText(String.valueOf(forecast.weather.value.get(i))),
                             getWeatherCode(String.valueOf(forecast.weather.value.get(i))),
                             new Temperature(
@@ -434,15 +493,15 @@ public class CaiyunResultConverter {
                                     null
                             ),
                             new Wind(
-                                    getWindDirection(Float.parseFloat(forecast.wind.value.get(i).direction)),
+                                    getWindDirection(hWindDir),
                                     new WindDegree(
-                                            Float.parseFloat(forecast.wind.value.get(i).direction),
-                                            false
+                                            hWindDir,
+                                            hWindDir < 0
                                     ),
-                                    Float.parseFloat(forecast.wind.value.get(i).speed),
+                                    hWindSpeed,
                                     CommonConverter.getWindLevel(
                                             context,
-                                            Float.parseFloat(forecast.wind.value.get(i).speed)
+                                            hWindSpeed
                                     )
                             ),
                             new UV(null, null, null)
@@ -455,13 +514,20 @@ public class CaiyunResultConverter {
     private static List<Minutely> getMinutelyList(Date sunrise, Date sunset,
                                                   String currentWeatherText,
                                                   WeatherCode currentWeatherCode,
-                                                  CaiYunForecastResult result) {
+                                                  @Nullable CaiYunForecastResult result) {
+        if (result == null
+                || result.precipitation == null
+                || result.precipitation.pubTime == null
+                || result.precipitation.value == null) {
+            return new ArrayList<>();
+        }
         Date current = result.precipitation.pubTime;
 
         List<Minutely> minutelyList = new ArrayList<>(result.precipitation.value.size());
         for (int i = 0; i < result.precipitation.value.size(); i ++) {
             Calendar calendar = Calendar.getInstance();
             calendar.setTime(current);
+            calendar.add(Calendar.MINUTE, i);
             calendar.set(Calendar.SECOND, 0);
             calendar.set(Calendar.MILLISECOND, 0);
 
@@ -532,8 +598,12 @@ public class CaiyunResultConverter {
     }
 
     private static List<Alert> getAlertList(CaiYunMainlyResult result) {
+        if (result == null || result.alerts == null) {
+            return new ArrayList<>();
+        }
         List<Alert> alertList = new ArrayList<>(result.alerts.size());
         for (CaiYunMainlyResult.AlertsBean a : result.alerts) {
+            if (a == null || a.pubTime == null) continue;
             alertList.add(
                     new Alert(
                             a.pubTime.getTime(),
@@ -550,6 +620,36 @@ public class CaiyunResultConverter {
         Alert.deduplication(alertList);
         Alert.descByTime(alertList);
         return alertList;
+    }
+
+    private static int parseIntSafe(@Nullable String value, int defaultValue) {
+        Integer parsed = parseIntNullable(value);
+        return parsed != null ? parsed : defaultValue;
+    }
+
+    @Nullable
+    private static Integer parseIntNullable(@Nullable String value) {
+        if (TextUtils.isEmpty(value)) return null;
+        try {
+            return (int) Math.round(Double.parseDouble(value.trim()));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static float parseFloatSafe(@Nullable String value, float defaultValue) {
+        Float parsed = parseFloatNullable(value);
+        return parsed != null ? parsed : defaultValue;
+    }
+
+    @Nullable
+    private static Float parseFloatNullable(@Nullable String value) {
+        if (TextUtils.isEmpty(value)) return null;
+        try {
+            return Float.parseFloat(value.trim());
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private static String getWeatherText(String icon) {

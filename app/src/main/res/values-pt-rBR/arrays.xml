@@ -1,8 +1,9 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
 
     <!-- Weather sources -->
     <string-array name="weather_sources">
+        <item>Open-Meteo</item>
         <item>caiyunapp.com (apenas para China)</item>
         <item>AccuWeather</item>
         <item>OpenWeather</item>

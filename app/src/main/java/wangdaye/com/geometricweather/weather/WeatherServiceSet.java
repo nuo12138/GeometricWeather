@@ -8,6 +8,7 @@ import wangdaye.com.geometricweather.common.basic.models.options.provider.Weathe
 import wangdaye.com.geometricweather.weather.services.AccuWeatherService;
 import wangdaye.com.geometricweather.weather.services.CaiYunWeatherService;
 import wangdaye.com.geometricweather.weather.services.MfWeatherService;
+import wangdaye.com.geometricweather.weather.services.OpenMeteoWeatherService;
 import wangdaye.com.geometricweather.weather.services.OwmWeatherService;
 import wangdaye.com.geometricweather.weather.services.WeatherService;
 
@@ -16,11 +17,13 @@ public class WeatherServiceSet {
     private final WeatherService[] mWeatherServices;
 
     @Inject
-    public WeatherServiceSet(AccuWeatherService accuWeatherService,
+    public WeatherServiceSet(OpenMeteoWeatherService openMeteoWeatherService,
+                             AccuWeatherService accuWeatherService,
                              CaiYunWeatherService caiYunWeatherService,
                              MfWeatherService mfWeatherService,
                              OwmWeatherService owmWeatherService) {
         mWeatherServices = new WeatherService[] {
+                openMeteoWeatherService,
                 accuWeatherService,
                 caiYunWeatherService,
                 mfWeatherService,
@@ -32,15 +35,18 @@ public class WeatherServiceSet {
     public WeatherService get(WeatherSource source) {
         switch (source) {
             case OWM:
-                return mWeatherServices[3];
+                return mWeatherServices[4];
 
             case MF:
-                return mWeatherServices[2];
+                return mWeatherServices[3];
 
             case CAIYUN:
+                return mWeatherServices[2];
+
+            case ACCU:
                 return mWeatherServices[1];
 
-            default: // ACCU.
+            default: // OPEN_METEO.
                 return mWeatherServices[0];
         }
     }

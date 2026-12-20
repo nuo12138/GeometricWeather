@@ -6,6 +6,7 @@
 
     <!-- Chinese source. -->
     <string-array name="weather_sources">
+        <item>Open-Meteo</item>
         <item>caiyunapp.com (中国のみ)</item>
         <item>accuweather.com</item>
         <item>OpenWeather</item>

@@ -3,12 +3,14 @@
 
     <!-- Chinese source. -->
     <string-array name="weather_sources">
+        <item>Open-Meteo（免费）</item>
         <item>彩云天气（仅中国地区）</item>
         <item>Accu Weather</item>
         <item>OpenWeather</item>
         <item>Météo France</item>
     </string-array>
     <string-array name="weather_source_voices">
+        <item>Open-Meteo</item>
         <item>彩云天气</item>
         <item>ACCU天气</item>
         <item>OPEN天气</item>

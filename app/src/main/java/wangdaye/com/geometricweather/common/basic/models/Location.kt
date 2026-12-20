@@ -61,7 +61,7 @@ class Location(
                 province = "",
                 city = "",
                 district = "",
-                weatherSource = WeatherSource.ACCU,
+                weatherSource = WeatherSource.OPEN_METEO,
                 isCurrentPosition = true,
                 isResidentPosition = false,
                 isChina = false
@@ -70,8 +70,13 @@ class Location(
 
         @JvmStatic
         fun buildDefaultLocation(weatherSource: WeatherSource): Location {
+            val defaultCityId = when (weatherSource) {
+                WeatherSource.CAIYUN -> "101010100"
+                WeatherSource.OPEN_METEO -> "1816670"
+                else -> "101924"
+            }
             return Location(
-                cityId = "101924",
+                cityId = defaultCityId,
                 latitude = 39.904000f,
                 longitude = 116.391000f,
                 timeZone = TimeZone.getTimeZone("Asia/Shanghai"),

@@ -13,6 +13,9 @@ import wangdaye.com.geometricweather.weather.apis.AccuWeatherApi;
 import wangdaye.com.geometricweather.weather.apis.AtmoAuraIqaApi;
 import wangdaye.com.geometricweather.weather.apis.CaiYunApi;
 import wangdaye.com.geometricweather.weather.apis.MfWeatherApi;
+import wangdaye.com.geometricweather.weather.apis.OpenMeteoAirQualityApi;
+import wangdaye.com.geometricweather.weather.apis.OpenMeteoGeocodingApi;
+import wangdaye.com.geometricweather.weather.apis.OpenMeteoWeatherApi;
 import wangdaye.com.geometricweather.weather.apis.OwmApi;
 
 @InstallIn(SingletonComponent.class)
@@ -82,5 +85,44 @@ public class ApiModule {
                 .addCallAdapterFactory(callAdapterFactory)
                 .build()
                 .create((AtmoAuraIqaApi.class));
+    }
+
+    @Provides
+    public OpenMeteoWeatherApi provideOpenMeteoWeatherApi(OkHttpClient client,
+                                                          GsonConverterFactory converterFactory,
+                                                          RxJava2CallAdapterFactory callAdapterFactory) {
+        return new Retrofit.Builder()
+                .baseUrl(BuildConfig.OPEN_METEO_WEATHER_BASE_URL)
+                .client(client)
+                .addConverterFactory(converterFactory)
+                .addCallAdapterFactory(callAdapterFactory)
+                .build()
+                .create(OpenMeteoWeatherApi.class);
+    }
+
+    @Provides
+    public OpenMeteoAirQualityApi provideOpenMeteoAirQualityApi(OkHttpClient client,
+                                                                GsonConverterFactory converterFactory,
+                                                                RxJava2CallAdapterFactory callAdapterFactory) {
+        return new Retrofit.Builder()
+                .baseUrl(BuildConfig.OPEN_METEO_AIR_QUALITY_BASE_URL)
+                .client(client)
+                .addConverterFactory(converterFactory)
+                .addCallAdapterFactory(callAdapterFactory)
+                .build()
+                .create(OpenMeteoAirQualityApi.class);
+    }
+
+    @Provides
+    public OpenMeteoGeocodingApi provideOpenMeteoGeocodingApi(OkHttpClient client,
+                                                              GsonConverterFactory converterFactory,
+                                                              RxJava2CallAdapterFactory callAdapterFactory) {
+        return new Retrofit.Builder()
+                .baseUrl(BuildConfig.OPEN_METEO_GEOCODING_BASE_URL)
+                .client(client)
+                .addConverterFactory(converterFactory)
+                .addCallAdapterFactory(callAdapterFactory)
+                .build()
+                .create(OpenMeteoGeocodingApi.class);
     }
 }

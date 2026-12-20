@@ -12,6 +12,7 @@ enum class WeatherSource(
     val sourceUrl: String
 ): VoiceEnum {
 
+    OPEN_METEO("open_meteo", -0xd56212, "open-meteo.com"),
     ACCU("accu", -0x10a7dd, "accuweather.com"),
     OWM("owm", -0x1491b5, "openweathermap.org"),
     MF("mf", -0xffa76e, "meteofrance.com"),
@@ -23,6 +24,10 @@ enum class WeatherSource(
         fun getInstance(
             value: String
         ): WeatherSource {
+            if (value.lowercase().contains("open_meteo")
+                || value.lowercase().contains("open-meteo")) {
+                return OPEN_METEO
+            }
             if (value.lowercase().contains("owm")) {
                 return OWM
             }
@@ -33,7 +38,10 @@ enum class WeatherSource(
                 || value.lowercase().contains("cn")) {
                 return CAIYUN
             }
-            return ACCU
+            if (value.lowercase().contains("accu")) {
+                return ACCU
+            }
+            return OPEN_METEO
         }
     }
 
