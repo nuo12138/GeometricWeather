@@ -8,11 +8,13 @@ import androidx.navigation.NavHostController
 import wangdaye.com.geometricweather.BuildConfig
 import wangdaye.com.geometricweather.GeometricWeather.Companion.instance
 import wangdaye.com.geometricweather.R
+import wangdaye.com.geometricweather.common.basic.models.Location
 import wangdaye.com.geometricweather.common.basic.models.options.provider.LocationProvider
 import wangdaye.com.geometricweather.common.basic.models.options.provider.WeatherSource
 import wangdaye.com.geometricweather.common.utils.helpers.SnackbarHelper
 import wangdaye.com.geometricweather.db.DatabaseHelper
 import wangdaye.com.geometricweather.settings.SettingsManager
+import wangdaye.com.geometricweather.weather.services.CaiYunWeatherService
 import wangdaye.com.geometricweather.settings.preference.bottomInsetItem
 import wangdaye.com.geometricweather.settings.preference.clickablePreferenceItem
 import wangdaye.com.geometricweather.settings.preference.composables.ListPreferenceView
@@ -33,20 +35,42 @@ fun ServiceProviderSettingsScreen(
             nameArrayId = R.array.weather_sources,
             selectedKey = SettingsManager.getInstance(context).weatherSource.id,
             onValueChanged = { sourceId ->
-                SettingsManager
-                    .getInstance(context)
-                    .weatherSource = WeatherSource.getInstance(sourceId)
+                val newSource = WeatherSource.getInstance(sourceId)
+                val db = DatabaseHelper.getInstance(context)
+                val locationList = db.readLocationList()
+                val updatedList = ArrayList<Location>(locationList.size)
+                val seenIds = HashSet<String>()
 
-                val locationList = DatabaseHelper.getInstance(context).readLocationList()
-                val index = locationList.indexOfFirst { it.isCurrentPosition }
-                if (index >= 0) {
-                    locationList[index] = locationList[index].copy(
-                        weather = null,
-                        weatherSource = SettingsManager.getInstance(context).weatherSource
-                    ).copy()
-                    DatabaseHelper.getInstance(context).deleteWeather(locationList[index])
-                    DatabaseHelper.getInstance(context).writeLocationList(locationList)
+                for (loc in locationList) {
+                    val isInChina = loc.isChina
+                            || (loc.latitude in 18f..54f && loc.longitude in 73f..136f)
+                    val shouldSwitch = loc.isCurrentPosition
+                            || newSource != WeatherSource.CAIYUN
+                            || isInChina
+
+                    if (shouldSwitch) {
+                        db.deleteWeather(loc)
+                        val resolvedCityId = if (newSource == WeatherSource.CAIYUN) {
+                            CaiYunWeatherService.resolveChineseCityId(context, loc) ?: loc.cityId
+                        } else {
+                            loc.cityId
+                        }
+                        val newLoc = loc.copy(
+                            cityId = resolvedCityId,
+                            weather = null,
+                            weatherSource = newSource
+                        )
+                        db.deleteWeather(newLoc)
+                        if (seenIds.add(newLoc.formattedId)) {
+                            updatedList.add(newLoc)
+                        }
+                    } else if (seenIds.add(loc.formattedId)) {
+                        updatedList.add(loc)
+                    }
                 }
+
+                db.writeLocationList(updatedList)
+                SettingsManager.getInstance(context).weatherSource = newSource
             }
         )
     }

@@ -41,7 +41,7 @@ public class CaiYunWeatherService extends WeatherService {
     }
 
     @Nullable
-    private String resolveChineseCityId(Context context, Location location) {
+    public static String resolveChineseCityId(Context context, Location location) {
         String id = location.getCityId();
         if (!TextUtils.isEmpty(id) && id.matches("\\d{9}")) {
             return id;

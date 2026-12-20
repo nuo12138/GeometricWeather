@@ -16,7 +16,7 @@ enum class WeatherSource(
     ACCU("accu", -0x10a7dd, "accuweather.com"),
     OWM("owm", -0x1491b5, "openweathermap.org"),
     MF("mf", -0xffa76e, "meteofrance.com"),
-    CAIYUN("caiyun", -0xa14472, " caiyunapp.com");
+    CAIYUN("caiyun", -0xa14472, "caiyunapp.com");
 
     companion object {
 
