@@ -144,7 +144,7 @@ class LiveWallpaperConfigActivity : GeoActivity() {
             modifier = Modifier.padding(dimensionResource(R.dimen.normal_margin))
         ) {
             OutlinedTextField(
-                value = names[values.indexOf(currentVal.value)],
+                value = names[values.indexOf(currentVal.value).coerceIn(0, names.lastIndex)],
                 onValueChange = {},
                 modifier = Modifier
                     .fillMaxWidth()
